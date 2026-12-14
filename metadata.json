@@ -1,0 +1,6 @@
+{
+  "name": "SANTAL & SILK — Haute Parfumerie & Commerce",
+  "description": "ร้านค้าน้ำหอมออนไลน์ระดับพรีเมียม รองรับบัตรเครดิตและพร้อมเพย์ ระบบจัดการสต็อกอัตโนมัติ แจ้งเตือนสถานะผ่าน LINE วิเคราะห์ยอดขายเรียลไทม์ และแนะนำกลิ่นตามพฤติกรรมผู้ใช้",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

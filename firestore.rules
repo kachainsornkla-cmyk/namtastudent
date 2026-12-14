@@ -1,0 +1,336 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3 & Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'kachainsornkla@gmail.com'
+      );
+    }
+
+    function isValidNoteList(notes) {
+      return notes is list && notes.size() >= 1 && notes.size() <= 5 && notes[0] is string && notes[0].size() <= 60;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 128));
+    }
+
+    function isValidFamily(family) {
+      return family in ['Woody', 'Floral', 'Citrus', 'Oud', 'Fresh', 'Discovery'];
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['paid', 'preparing', 'shipped', 'delivered', 'cancelled'];
+    }
+
+    // Validation Blueprint: Product
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'sku', 'name', 'thaiName', 'concentration', 'volumeMl', 'family',
+          'priceThb', 'stock', 'reorderThreshold', 'autoRestockQty',
+          'autoRestockEnabled', 'totalSold', 'topNotes', 'heartNotes', 'baseNotes',
+          'description', 'imageUrl', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'sku', 'name', 'thaiName', 'concentration', 'volumeMl', 'family',
+          'priceThb', 'stock', 'reorderThreshold', 'autoRestockQty',
+          'autoRestockEnabled', 'totalSold', 'topNotes', 'heartNotes', 'baseNotes',
+          'description', 'imageUrl', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.thaiName is string && data.thaiName.size() >= 2 && data.thaiName.size() <= 140 &&
+        data.concentration in ['Eau de Parfum', 'Extrait de Parfum', 'Discovery Set'] &&
+        data.volumeMl is number && data.volumeMl > 0 && data.volumeMl <= 500 &&
+        isValidFamily(data.family) &&
+        data.priceThb is number && data.priceThb >= 100 && data.priceThb <= 250000 &&
+        data.stock is number && data.stock >= 0 && data.stock <= 10000 &&
+        data.reorderThreshold is number && data.reorderThreshold >= 0 && data.reorderThreshold <= 500 &&
+        data.autoRestockQty is number && data.autoRestockQty >= 0 && data.autoRestockQty <= 1000 &&
+        data.autoRestockEnabled is bool &&
+        data.totalSold is number && data.totalSold >= 0 && data.totalSold <= 1000000 &&
+        isValidNoteList(data.topNotes) &&
+        isValidNoteList(data.heartNotes) &&
+        isValidNoteList(data.baseNotes) &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 800 &&
+        data.imageUrl is string && data.imageUrl.size() <= 400 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Order
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'orderNumber', 'userId', 'customerName', 'customerPhone',
+          'shippingAddress', 'lineDisplayName', 'paymentMethod', 'paymentRef',
+          'subtotalThb', 'shippingThb', 'totalThb', 'status', 'primaryFamily',
+          'totalUnits', 'itemNames', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orderNumber', 'userId', 'customerName', 'customerPhone',
+          'shippingAddress', 'lineDisplayName', 'paymentMethod', 'paymentRef',
+          'cardLast4', 'subtotalThb', 'shippingThb', 'totalThb', 'status',
+          'primaryFamily', 'totalUnits', 'itemNames', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32 &&
+        isValidId(data.userId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        data.customerPhone is string && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 24 &&
+        data.shippingAddress is string && data.shippingAddress.size() >= 6 && data.shippingAddress.size() <= 400 &&
+        data.lineDisplayName is string && data.lineDisplayName.size() >= 1 && data.lineDisplayName.size() <= 80 &&
+        data.paymentMethod in ['promptpay', 'credit_card'] &&
+        data.paymentRef is string && data.paymentRef.size() >= 4 && data.paymentRef.size() <= 80 &&
+        (!('cardLast4' in data) || (data.cardLast4 is string && data.cardLast4.size() <= 4)) &&
+        data.subtotalThb is number && data.subtotalThb >= 0 && data.subtotalThb <= 5000000 &&
+        data.shippingThb is number && data.shippingThb >= 0 && data.shippingThb <= 5000 &&
+        data.totalThb is number && data.totalThb > 0 && data.totalThb <= 5005000 &&
+        isValidOrderStatus(data.status) &&
+        isValidFamily(data.primaryFamily) &&
+        data.totalUnits is number && data.totalUnits >= 1 && data.totalUnits <= 100 &&
+        data.itemNames is list && data.itemNames.size() >= 1 && data.itemNames.size() <= 10 &&
+        data.itemNames[0] is string && data.itemNames[0].size() <= 140 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LineNotification
+    function isValidLineNotification(data) {
+      return data.keys().hasAll([
+          'id', 'orderId', 'orderNumber', 'userId', 'lineDisplayName', 'status',
+          'messageTitle', 'messageBody', 'deliveryChannel', 'deliveryStatus', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orderId', 'orderNumber', 'userId', 'lineDisplayName', 'status',
+          'messageTitle', 'messageBody', 'deliveryChannel', 'deliveryStatus', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orderId) &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32 &&
+        isValidId(data.userId) &&
+        data.lineDisplayName is string && data.lineDisplayName.size() >= 1 && data.lineDisplayName.size() <= 80 &&
+        isValidOrderStatus(data.status) &&
+        data.messageTitle is string && data.messageTitle.size() >= 2 && data.messageTitle.size() <= 140 &&
+        data.messageBody is string && data.messageBody.size() >= 4 && data.messageBody.size() <= 500 &&
+        data.deliveryChannel in ['line_messaging_api', 'line_sandbox_preview'] &&
+        data.deliveryStatus in ['sent', 'delivered', 'failed'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: StockLog
+    function isValidStockLog(data) {
+      return data.keys().hasAll([
+          'id', 'productId', 'productName', 'changeType', 'delta',
+          'previousStock', 'newStock', 'note', 'actorId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'productId', 'productName', 'changeType', 'delta',
+          'previousStock', 'newStock', 'note', 'actorId', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120 &&
+        data.changeType in ['order_deduction', 'auto_restock', 'manual_restock', 'threshold_update'] &&
+        data.delta is number && data.delta >= -1000 && data.delta <= 1000 &&
+        data.previousStock is number && data.previousStock >= 0 && data.previousStock <= 10000 &&
+        data.newStock is number && data.newStock >= 0 && data.newStock <= 10000 &&
+        data.note is string && data.note.size() >= 2 && data.note.size() <= 240 &&
+        isValidId(data.actorId) &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'viewedProductIds', 'cartedProductIds',
+          'purchasedProductIds', 'woodyScore', 'floralScore', 'citrusScore',
+          'oudScore', 'freshScore', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'displayName', 'lineDisplayName', 'viewedProductIds',
+          'cartedProductIds', 'purchasedProductIds', 'woodyScore', 'floralScore',
+          'citrusScore', 'oudScore', 'freshScore', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('lineDisplayName' in data) || (data.lineDisplayName is string && data.lineDisplayName.size() <= 80)) &&
+        isValidStringArray(data.viewedProductIds, 20) &&
+        isValidStringArray(data.cartedProductIds, 20) &&
+        isValidStringArray(data.purchasedProductIds, 20) &&
+        data.woodyScore is number && data.woodyScore >= 0 && data.woodyScore <= 10000 &&
+        data.floralScore is number && data.floralScore >= 0 && data.floralScore <= 10000 &&
+        data.citrusScore is number && data.citrusScore >= 0 && data.citrusScore <= 10000 &&
+        data.oudScore is number && data.oudScore >= 0 && data.oudScore <= 10000 &&
+        data.freshScore is number && data.freshScore >= 0 && data.freshScore <= 10000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: products
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.priceThb >= 0;
+
+      allow create: if isValidId(productId) &&
+        isAdmin() &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'totalSold', 'updatedAt']) &&
+            incoming().stock < existing().stock &&
+            incoming().stock >= 0 &&
+            incoming().totalSold > existing().totalSold &&
+            (existing().stock - incoming().stock) == (incoming().totalSold - existing().totalSold)
+          )
+        );
+
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Collection: orders (PII Isolated to Owner & Admins)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(orderId) &&
+        isVerifiedUser() &&
+        isValidOrder(incoming()) &&
+        incoming().id == orderId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'paid' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    // Collection: lineNotifications (Immutable Audit Log, Referential Integrity)
+    match /lineNotifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(notificationId) &&
+        isVerifiedUser() &&
+        isValidLineNotification(incoming()) &&
+        incoming().id == notificationId &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/orders/$(incoming().orderId)) && (
+          isAdmin() ||
+          (
+            incoming().userId == request.auth.uid &&
+            incoming().status == 'paid' &&
+            get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid
+          )
+        );
+
+      allow update, delete: if false;
+    }
+
+    // Collection: stockLogs (Immutable Stock Audit Trail)
+    match /stockLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId) &&
+        isVerifiedUser() &&
+        isValidStockLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/products/$(incoming().productId)) && (
+          isAdmin() ||
+          (incoming().changeType == 'order_deduction' && incoming().delta < 0)
+        );
+
+      allow update, delete: if false;
+    }
+
+    // Collection: userProfiles (Private Behavioral Recommendation Profile)
+    match /userProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == userId &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'lineDisplayName', 'viewedProductIds', 'cartedProductIds',
+          'purchasedProductIds', 'woodyScore', 'floralScore', 'citrusScore',
+          'oudScore', 'freshScore', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Collection: admins
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Connection test path
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}

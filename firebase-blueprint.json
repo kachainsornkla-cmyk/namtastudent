@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Perfume Product",
+      "description": "Luxury fragrance product with real-time inventory and auto-restock thresholds.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "thaiName": { "type": "string", "maxLength": 140 },
+        "concentration": { "type": "string", "enum": ["Eau de Parfum", "Extrait de Parfum", "Discovery Set"] },
+        "volumeMl": { "type": "number" },
+        "family": { "type": "string", "enum": ["Woody", "Floral", "Citrus", "Oud", "Fresh", "Discovery"] },
+        "priceThb": { "type": "number" },
+        "stock": { "type": "number" },
+        "reorderThreshold": { "type": "number" },
+        "autoRestockQty": { "type": "number" },
+        "autoRestockEnabled": { "type": "boolean" },
+        "totalSold": { "type": "number" },
+        "topNotes": { "type": "array", "description": "Bounded up to 5 strings" },
+        "heartNotes": { "type": "array", "description": "Bounded up to 5 strings" },
+        "baseNotes": { "type": "array", "description": "Bounded up to 5 strings" },
+        "description": { "type": "string", "maxLength": 800 },
+        "imageUrl": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "sku", "name", "thaiName", "concentration", "volumeMl", "family",
+        "priceThb", "stock", "reorderThreshold", "autoRestockQty",
+        "autoRestockEnabled", "totalSold", "topNotes", "heartNotes", "baseNotes",
+        "description", "imageUrl", "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Customer Order",
+      "description": "Perfume order with Credit Card or PromptPay payment metadata and fulfillment status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "lineDisplayName": { "type": "string", "maxLength": 80 },
+        "paymentMethod": { "type": "string", "enum": ["promptpay", "credit_card"] },
+        "paymentRef": { "type": "string", "maxLength": 80 },
+        "cardLast4": { "type": "string", "maxLength": 4 },
+        "subtotalThb": { "type": "number" },
+        "shippingThb": { "type": "number" },
+        "totalThb": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "preparing", "shipped", "delivered", "cancelled"] },
+        "primaryFamily": { "type": "string", "enum": ["Woody", "Floral", "Citrus", "Oud", "Fresh", "Discovery"] },
+        "totalUnits": { "type": "number" },
+        "itemNames": { "type": "array", "description": "Bounded up to 10 item summary strings" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "orderNumber", "userId", "customerName", "customerPhone",
+        "shippingAddress", "lineDisplayName", "paymentMethod", "paymentRef",
+        "subtotalThb", "shippingThb", "totalThb", "status", "primaryFamily",
+        "totalUnits", "itemNames", "createdAt", "updatedAt"
+      ]
+    },
+    "LineNotification": {
+      "title": "LINE Order Notification",
+      "description": "Audit log of LINE order status push notifications sent to customers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lineDisplayName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["paid", "preparing", "shipped", "delivered", "cancelled"] },
+        "messageTitle": { "type": "string", "maxLength": 140 },
+        "messageBody": { "type": "string", "maxLength": 500 },
+        "deliveryChannel": { "type": "string", "enum": ["line_messaging_api", "line_sandbox_preview"] },
+        "deliveryStatus": { "type": "string", "enum": ["sent", "delivered", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "orderId", "orderNumber", "userId", "lineDisplayName", "status",
+        "messageTitle", "messageBody", "deliveryChannel", "deliveryStatus", "createdAt"
+      ]
+    },
+    "StockLog": {
+      "title": "Automatic Stock Movement Log",
+      "description": "Audit record of automatic stock deductions and automatic or manual restocks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 120 },
+        "changeType": { "type": "string", "enum": ["order_deduction", "auto_restock", "manual_restock", "threshold_update"] },
+        "delta": { "type": "number" },
+        "previousStock": { "type": "number" },
+        "newStock": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "productId", "productName", "changeType", "delta",
+        "previousStock", "newStock", "note", "actorId", "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "User Olfactory Behavior Profile",
+      "description": "Tracks user scent preferences, viewed items, and family affinity scores for recommendations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "lineDisplayName": { "type": "string", "maxLength": 80 },
+        "viewedProductIds": { "type": "array", "description": "Bounded up to 20 strings" },
+        "cartedProductIds": { "type": "array", "description": "Bounded up to 20 strings" },
+        "purchasedProductIds": { "type": "array", "description": "Bounded up to 20 strings" },
+        "woodyScore": { "type": "number" },
+        "floralScore": { "type": "number" },
+        "citrusScore": { "type": "number" },
+        "oudScore": { "type": "number" },
+        "freshScore": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "viewedProductIds", "cartedProductIds",
+        "purchasedProductIds", "woodyScore", "floralScore", "citrusScore",
+        "oudScore", "freshScore", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Store Admin Registry",
+      "description": "Trusted admin UID registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable perfume catalog with admin inventory controls and atomic customer stock deductions."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders isolated to owner and store admins."
+    },
+    "/lineNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/LineNotification" },
+      "description": "LINE order status notification logs scoped to owner and store admins."
+    },
+    "/stockLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StockLog" },
+      "description": "Immutable inventory movement log readable by admins."
+    },
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private behavioral preference profiles for personalized fragrance recommendations."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role lookup documents."
+    }
+  }
+}
